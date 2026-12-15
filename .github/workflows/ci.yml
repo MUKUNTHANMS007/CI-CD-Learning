@@ -1,4 +1,5 @@
 name: CI
+
 on:
   push:
     branches: [main]
@@ -18,25 +19,32 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  package:
-    needs: test                             # only if tests pass
-    if: github.ref == 'refs/heads/main'     # only on main
+  build:
+    needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/upload-artifact@v7
+      - name: Secret check
+        env:
+          TOKEN: ${{ secrets.DEMO_TOKEN }}
+        run: |
+          echo "Token length: ${#TOKEN}"
+          echo "Value: $TOKEN"
+      - run: mkdir site && cp index.html site/
+      - uses: actions/upload-pages-artifact@v3
         with:
-          name: app
-          path: |
-            app.js
-            package.json
+          path: site
 
   deploy:
-    needs: package
+    needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: app
-          path: dist
-      - run: ls -l dist && echo "Deploying (practice only)"
+      - id: deployment
+        uses: actions/deploy-pages@v4
